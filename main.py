@@ -1,34 +1,25 @@
 import json
 import os
+from pathlib import Path
 
-TAG = "u-obitoo2005-one-star-reviews-of-planet-earth-82746f2b"
-BOUNDARY = 159
-MARK = "ostr-12012358"
+BOUND = 159
+FIELDS = ("entry.txt",)
+RESUBMIT_TAG = "ostr-r2-1202"
 
+def review_text():
+    src = Path(__file__).resolve().parent / FIELDS[0]
+    return src.read_text(encoding="utf-8").strip()
 
-def harvest() -> str:
-    src = os.path.join(os.path.dirname(os.path.abspath(__file__)), "entry.txt")
-    with open(src, "rb") as handle:
-        text = handle.read().decode("utf-8")
-    kept = [row.strip() for row in text.splitlines() if row.strip()]
-    return kept[0] if kept else ""
+def archive(review):
+    rack = Path(os.environ.get("MAKEFUN_OUTPUT_DIR") or "out")
+    rack.mkdir(parents=True, exist_ok=True)
+    (rack / "entry.txt").write_text(review + "\n", encoding="utf-8")
 
-
-def main() -> int:
-    review = harvest()
-    count = len(review)
-    verdict = {"tag": TAG, "count": count, "boundary": BOUNDARY}
-    verdict["mark"] = MARK
-    verdict["ship"] = 0 < count <= BOUNDARY
-    stage = os.environ.get("MAKEFUN_OUTPUT_DIR") or "out"
-    os.makedirs(stage, exist_ok=True)
-    if verdict["ship"]:
-        target = os.path.join(stage, "entry.txt")
-        with open(target, "wb") as handle:
-            handle.write((review + "\n").encode("utf-8"))
-    print(json.dumps(verdict))
-    return 0 if verdict["ship"] else 1
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+review = review_text()
+size = len(review)
+if size == 0:
+    raise SystemExit("empty review")
+if size > BOUND:
+    raise SystemExit("review %d chars over bound %d" % (size, BOUND))
+archive(review)
+print(json.dumps({"review_ok": True, "size": size, "bound": BOUND}))
